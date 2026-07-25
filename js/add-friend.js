@@ -19,9 +19,13 @@
   const MAX_CONTACT_LENGTH = 8192;
 
   function contactStringFromLocation(location) {
-    const prefix = '/add-friend/';
-    const index = location.pathname.indexOf(prefix);
-    let value = index >= 0 ? location.pathname.slice(index + prefix.length) : '';
+    const versionedPrefix = '/add-friend/v1/';
+    const legacyPrefix = '/add-friend/';
+    let value = location.pathname.startsWith(versionedPrefix)
+      ? location.pathname.slice(versionedPrefix.length)
+      : location.pathname.startsWith(legacyPrefix)
+        ? location.pathname.slice(legacyPrefix.length)
+        : '';
     try { value = decodeURIComponent(value); } catch (_) { return ''; }
     if (value.includes('.') || value.includes('/')) value = '';
     if (!value) {
@@ -53,7 +57,45 @@
           typeof bundle.multiaddr !== 'string' || bundle.multiaddr.length > 2048) return null;
       const peerMatch = bundle.multiaddr.match(/\/p2p\/([^/]+)$/);
       if (!peerMatch || !/^[A-Za-z0-9]+$/.test(peerMatch[1])) return null;
-      return { displayName: bundle.displayName.trim(), peerId: peerMatch[1], raw: contactString };
+      const peerId = peerMatch[1];
+      let claimedQualifiedName = null;
+      const claim = bundle.relayNameClaim;
+      const request = claim && claim.request;
+      if (request &&
+          request.domain === 'harbor/name-claim-request/1' &&
+          request.version === 1 &&
+          request.peerId === peerId &&
+          claim.status === 'active' &&
+          Array.isArray(claim.userSignature) && claim.userSignature.length === 64 &&
+          Array.isArray(claim.relaySignature) && claim.relaySignature.length === 64 &&
+          Array.isArray(request.ed25519PublicKey) && request.ed25519PublicKey.length === 32 &&
+          Array.isArray(request.x25519PublicKey) && request.x25519PublicKey.length === 32 &&
+          typeof bundle.publicKey === 'string' &&
+          typeof bundle.x25519Public === 'string') {
+        const publicKey = Array.from(
+          decodeBase64(bundle.publicKey),
+          character => character.charCodeAt(0)
+        );
+        const x25519Public = Array.from(
+          decodeBase64(bundle.x25519Public),
+          character => character.charCodeAt(0)
+        );
+        const keysMatch =
+          publicKey.length === 32 &&
+          x25519Public.length === 32 &&
+          publicKey.every((byte, index) => byte === request.ed25519PublicKey[index]) &&
+          x25519Public.every((byte, index) => byte === request.x25519PublicKey[index]);
+        const candidate = `@${request.localName}@${request.relay}`;
+        if (keysMatch && /^@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?@[a-z0-9.-]+$/.test(candidate)) {
+          claimedQualifiedName = candidate;
+        }
+      }
+      return {
+        displayName: bundle.displayName.trim(),
+        claimedQualifiedName,
+        peerId,
+        raw: contactString
+      };
     } catch (_) { return null; }
   }
 
@@ -96,11 +138,15 @@
 
   if (contact) {
     // Populate the valid state UI
-    document.getElementById('contact-name').textContent = contact.displayName;
+    const visibleName = contact.claimedQualifiedName || contact.displayName;
+    document.getElementById('contact-name').textContent = visibleName;
     document.getElementById('peer-id').textContent = contact.peerId;
+    if (contact.claimedQualifiedName) {
+      document.getElementById('claim-status').classList.remove('hidden');
+    }
 
     // Update page title and OG title with the real contact name
-    document.title = contact.displayName + ' wants to connect | Harbor';
+    document.title = visibleName + ' wants to connect | Harbor';
 
     // Show valid state
     stateValid.classList.remove('hidden');
