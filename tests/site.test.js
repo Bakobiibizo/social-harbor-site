@@ -20,6 +20,7 @@ test('download page loads its resolver from the clean URL', () => {
 test('contact invite paths rewrite to the clean handoff page', () => {
   const config = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
   assert.deepEqual(config.rewrites, [
+    { source: '/add-friend/v1/:contact', destination: '/add-friend' },
     { source: '/add-friend/:contact', destination: '/add-friend' }
   ]);
 });
