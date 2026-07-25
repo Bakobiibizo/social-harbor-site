@@ -1,6 +1,6 @@
 # Harbor Website and Deep Link Handler
 
-Static production website for [Harbor](https://github.com/Bakobiibizo/harbor), a local-first peer-to-peer communication app.
+Static production website for [Harbor](https://github.com/Bakobiibizo/harbor), a local-first communication app that prefers direct peer connections and can use relays when networks require them.
 
 The repository contains the product site and the `/add-friend` web-to-app deep link handler. Vercel routing serves the handler for encoded contact paths while preserving a lightweight, framework-free deployment.
 
