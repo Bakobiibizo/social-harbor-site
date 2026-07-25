@@ -17,12 +17,13 @@ test('download page loads its resolver from the clean URL', () => {
   assert.match(html, /<script src="\/download\/resolver\.js"><\/script>/);
 });
 
-test('homepage describes direct and relay-assisted connectivity accurately', () => {
+test('homepage describes always-relayed application connectivity accurately', () => {
   const html = fs.readFileSync('index.html', 'utf8');
-  assert.match(html, /Peers connect directly when possible, with encrypted relay-assisted connections/);
-  assert.match(html, /Application traffic can pass through a Harbor relay/);
-  assert.match(html, /WebRTC media may use a separately configured TURN service/);
+  assert.match(html, /Peers connect through Harbor's relay/);
+  assert.match(html, /Harbor routes application connectivity and traffic through its relay/);
+  assert.match(html, /WebRTC call media operates separately/);
   assert.doesNotMatch(html, /private peer-to-peer|without a platform in the middle|no servers|decentralized/i);
+  assert.doesNotMatch(html, /directly when possible|prefers direct|direct or relay assisted|when direct connectivity is unavailable/i);
 });
 
 test('contact invite paths rewrite to the clean handoff page', () => {
